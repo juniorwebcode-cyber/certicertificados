@@ -1,0 +1,375 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrackingHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'juniorwebcode@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidHttpOrAssetUrl(url) {
+      return url is string && url.size() <= 600 && (
+        url == '' ||
+        url.matches('^https://.*') ||
+        url.matches('^/src/assets/.*') ||
+        url.matches('^/api/blob/.*')
+      );
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'title', 'shortDescription', 'purpose',
+          'requiresNotary', 'allowsRegistrationNumber', 'active',
+          'sortOrder', 'compatibleSpecialties', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'title', 'shortDescription', 'fullDescription',
+          'purpose', 'category', 'requiresNotary', 'allowsRegistrationNumber',
+          'active', 'sortOrder', 'baseTurnaroundNote', 'compatibleSpecialties', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.shortDescription is string && data.shortDescription.size() <= 360 &&
+        (!('fullDescription' in data) || (data.fullDescription is string && data.fullDescription.size() <= 1200)) &&
+        data.purpose is string && data.purpose.size() <= 600 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        data.requiresNotary is bool &&
+        data.allowsRegistrationNumber is bool &&
+        data.active is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        (!('baseTurnaroundNote' in data) || (data.baseTurnaroundNote is string && data.baseTurnaroundNote.size() <= 200)) &&
+        data.compatibleSpecialties is list && data.compatibleSpecialties.size() >= 1 && data.compatibleSpecialties.size() <= 6 &&
+        data.compatibleSpecialties[0] is string &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotary(data) {
+      return data.keys().hasAll(['id', 'uf', 'city', 'name', 'specialties', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'uf', 'city', 'name', 'cns', 'specialties', 'address', 'phone', 'active', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.uf is string && data.uf.size() == 2 && data.uf.matches('^[A-Z]{2}$') &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 120 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 200 &&
+        (!('cns' in data) || (data.cns is string && data.cns.size() <= 20)) &&
+        data.specialties is list && data.specialties.size() >= 1 && data.specialties.size() <= 6 &&
+        data.specialties[0] is string &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 250)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPricingRule(data) {
+      return data.keys().hasAll([
+          'id', 'uf', 'city', 'notaryId', 'notaryName',
+          'serviceId', 'serviceTitle', 'finalPriceCents', 'active', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uf', 'city', 'notaryId', 'notaryName',
+          'serviceId', 'serviceTitle', 'finalPriceCents', 'active', 'updatedBy', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.uf is string && data.uf.size() == 2 && data.uf.matches('^[A-Z]{2}$') &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 120 &&
+        data.notaryId is string && data.notaryId.size() >= 1 && data.notaryId.size() <= 128 &&
+        data.notaryName is string && data.notaryName.size() >= 2 && data.notaryName.size() <= 200 &&
+        data.serviceId is string && data.serviceId.size() >= 1 && data.serviceId.size() <= 128 &&
+        data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 160 &&
+        data.finalPriceCents is number && data.finalPriceCents > 0 && data.finalPriceCents <= 10000000 &&
+        data.active is bool &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPriceHistory(data) {
+      return data.keys().hasAll([
+          'id', 'pricingRuleId', 'uf', 'city', 'serviceTitle',
+          'previousPriceCents', 'newPriceCents', 'changedBy', 'changedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'pricingRuleId', 'uf', 'city', 'notaryName', 'serviceTitle',
+          'previousPriceCents', 'newPriceCents', 'active', 'changedBy', 'changedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.pricingRuleId is string && data.pricingRuleId.size() <= 128 &&
+        data.uf is string && data.uf.size() == 2 &&
+        data.city is string && data.city.size() <= 120 &&
+        (!('notaryName' in data) || (data.notaryName is string && data.notaryName.size() <= 200)) &&
+        data.serviceTitle is string && data.serviceTitle.size() <= 160 &&
+        data.previousPriceCents is number && data.previousPriceCents >= 0 &&
+        data.newPriceCents is number && data.newPriceCents > 0 &&
+        (!('active' in data) || data.active is bool) &&
+        data.changedBy is string && data.changedBy.size() <= 120 &&
+        data.changedAt is timestamp;
+    }
+
+    function isValidSiteHighlight(data) {
+      return data.keys().hasAll(['id', 'title', 'description', 'displayOrder', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'title', 'description', 'displayOrder', 'active', 'imageUrl', 'imagePathname', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 1000 &&
+        data.displayOrder is number && data.displayOrder >= 0 && data.displayOrder <= 1000 &&
+        data.active is bool &&
+        (!('imageUrl' in data) || isValidHttpOrAssetUrl(data.imageUrl)) &&
+        (!('imagePathname' in data) || (data.imagePathname is string && data.imagePathname.size() <= 300)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['id', 'fullName', 'email', 'phone', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'fullName', 'email', 'phone', 'documentNumber', 'city', 'uf', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 140 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 40 &&
+        (!('documentNumber' in data) || (data.documentNumber is string && data.documentNumber.size() <= 30)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 120)) &&
+        (!('uf' in data) || (data.uf is string && data.uf.size() <= 2)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderStatus(status) {
+      return status in [
+        'pedido_criado',
+        'aguardando_pagamento',
+        'pagamento_confirmado',
+        'em_processamento',
+        'solicitado_emissor',
+        'documento_recebido',
+        'documento_disponibilizado',
+        'documento_entregue',
+        'pagamento_recusado',
+        'cancelado',
+        'reembolso',
+        'pendencia_informacoes',
+        'servico_indisponivel',
+        'solicitacao_nao_concluida'
+      ];
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'protocol', 'trackingHash', 'serviceId', 'serviceTitle',
+          'uf', 'city', 'priceCents', 'requestMode', 'clientName',
+          'clientEmail', 'paymentMethod', 'paymentStatus', 'status',
+          'estimatedDeadlineLabel', 'isPaused', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'protocol', 'trackingHash', 'serviceId', 'serviceTitle',
+          'uf', 'city', 'notaryId', 'notaryName', 'pricingRuleId', 'priceCents',
+          'requestMode', 'registrationNumber', 'propertyAddress', 'propertyNotes',
+          'clientName', 'clientEmail', 'clientPhone', 'clientDocument',
+          'paymentMethod', 'paymentStatus', 'status', 'estimatedDeadlineLabel',
+          'estimatedHours', 'isPaused', 'pendingReason', 'documentBlobUrl',
+          'documentPathname', 'documentFileName', 'statusHistory',
+          'emailNotifications', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.protocol is string && data.protocol.size() >= 6 && data.protocol.size() <= 40 &&
+        isValidTrackingHash(data.trackingHash) &&
+        data.serviceId is string && data.serviceId.size() <= 128 &&
+        data.serviceTitle is string && data.serviceTitle.size() <= 160 &&
+        data.uf is string && data.uf.size() == 2 &&
+        data.city is string && data.city.size() <= 120 &&
+        (!('notaryId' in data) || (data.notaryId is string && data.notaryId.size() <= 128)) &&
+        (!('notaryName' in data) || (data.notaryName is string && data.notaryName.size() <= 200)) &&
+        (!('pricingRuleId' in data) || (data.pricingRuleId is string && data.pricingRuleId.size() <= 128)) &&
+        data.priceCents is number && data.priceCents > 0 && data.priceCents <= 10000000 &&
+        data.requestMode in ['matricula', 'endereco'] &&
+        (!('registrationNumber' in data) || (data.registrationNumber is string && data.registrationNumber.size() <= 60)) &&
+        (!('propertyAddress' in data) || (data.propertyAddress is string && data.propertyAddress.size() <= 300)) &&
+        (!('propertyNotes' in data) || (data.propertyNotes is string && data.propertyNotes.size() <= 800)) &&
+        data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 140 &&
+        data.clientEmail is string && data.clientEmail.size() >= 3 && data.clientEmail.size() <= 160 &&
+        (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 40)) &&
+        (!('clientDocument' in data) || (data.clientDocument is string && data.clientDocument.size() <= 30)) &&
+        data.paymentMethod in ['pix', 'cartao'] &&
+        data.paymentStatus in ['pendente', 'confirmado', 'recusado', 'reembolsado'] &&
+        isValidOrderStatus(data.status) &&
+        data.estimatedDeadlineLabel is string && data.estimatedDeadlineLabel.size() <= 80 &&
+        (!('estimatedHours' in data) || (data.estimatedHours is number && data.estimatedHours >= 1 && data.estimatedHours <= 720)) &&
+        data.isPaused is bool &&
+        (!('pendingReason' in data) || (data.pendingReason is string && data.pendingReason.size() <= 400)) &&
+        (!('documentBlobUrl' in data) || isValidHttpOrAssetUrl(data.documentBlobUrl)) &&
+        (!('documentPathname' in data) || (data.documentPathname is string && data.documentPathname.size() <= 300)) &&
+        (!('documentFileName' in data) || (data.documentFileName is string && data.documentFileName.size() <= 200)) &&
+        (!('statusHistory' in data) || (data.statusHistory is list && data.statusHistory.size() <= 30)) &&
+        (!('emailNotifications' in data) || (data.emailNotifications is list && data.emailNotifications.size() <= 30)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTracking(data) {
+      return data.keys().hasAll([
+          'trackingHash', 'protocol', 'serviceTitle', 'uf', 'city',
+          'priceCents', 'status', 'estimatedDeadlineLabel', 'isPaused',
+          'documentAvailable', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'trackingHash', 'protocol', 'serviceTitle', 'uf', 'city',
+          'notaryName', 'requestMode', 'priceCents', 'paymentMethod',
+          'status', 'estimatedDeadlineLabel', 'isPaused', 'pendingReason',
+          'documentAvailable', 'documentFileName', 'documentDownloadPath',
+          'statusHistory', 'emailNotifications', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidTrackingHash(data.trackingHash) &&
+        data.protocol is string && data.protocol.size() <= 40 &&
+        data.serviceTitle is string && data.serviceTitle.size() <= 160 &&
+        data.uf is string && data.uf.size() == 2 &&
+        data.city is string && data.city.size() <= 120 &&
+        (!('notaryName' in data) || (data.notaryName is string && data.notaryName.size() <= 200)) &&
+        (!('requestMode' in data) || data.requestMode in ['matricula', 'endereco']) &&
+        data.priceCents is number && data.priceCents > 0 &&
+        (!('paymentMethod' in data) || data.paymentMethod in ['pix', 'cartao']) &&
+        isValidOrderStatus(data.status) &&
+        data.estimatedDeadlineLabel is string && data.estimatedDeadlineLabel.size() <= 80 &&
+        data.isPaused is bool &&
+        (!('pendingReason' in data) || (data.pendingReason is string && data.pendingReason.size() <= 400)) &&
+        data.documentAvailable is bool &&
+        (!('documentFileName' in data) || (data.documentFileName is string && data.documentFileName.size() <= 200)) &&
+        (!('documentDownloadPath' in data) || (data.documentDownloadPath is string && data.documentDownloadPath.size() <= 300)) &&
+        (!('statusHistory' in data) || (data.statusHistory is list && data.statusHistory.size() <= 30)) &&
+        (!('emailNotifications' in data) || (data.emailNotifications is list && data.emailNotifications.size() <= 30)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOperator(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['administrador', 'operador'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Public catalog collections (no PII)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /notaries/{notaryId} {
+      allow get: if isValidId(notaryId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(notaryId) && isValidNotary(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(notaryId) && isValidNotary(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(notaryId);
+    }
+
+    match /pricingRules/{ruleId} {
+      allow get: if isValidId(ruleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(ruleId) && isValidPricingRule(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(ruleId) && isValidPricingRule(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(ruleId);
+    }
+
+    match /priceHistory/{historyId} {
+      allow get: if isAdmin() && isValidId(historyId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(historyId) && isValidPriceHistory(incoming()) && incoming().changedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /siteHighlights/{highlightId} {
+      allow get: if isValidId(highlightId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(highlightId) && isValidSiteHighlight(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(highlightId) && isValidSiteHighlight(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(highlightId);
+    }
+
+    // Restricted PII & Operational Collections
+    match /clients/{clientId} {
+      allow get: if isAdmin() && isValidId(clientId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(clientId) && isValidClient(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(clientId) && isValidClient(incoming()) &&
+        incoming().id == existing().id && incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(clientId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().id == existing().id && incoming().protocol == existing().protocol &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /orderTracking/{trackingHash} {
+      allow get: if isValidTrackingHash(trackingHash);
+      allow list: if false;
+      allow create: if isAdmin() && isValidTrackingHash(trackingHash) && isValidOrderTracking(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidTrackingHash(trackingHash) && isValidOrderTracking(incoming()) &&
+        incoming().trackingHash == existing().trackingHash && incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidTrackingHash(trackingHash);
+    }
+
+    match /operators/{operatorId} {
+      allow get: if isAdmin() && isValidId(operatorId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(operatorId) && isValidOperator(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(operatorId) && isValidOperator(incoming()) &&
+        incoming().id == existing().id && incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(operatorId);
+    }
+
+    match /admins/{uid} {
+      allow get: if isAdmin() && isValidId(uid);
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

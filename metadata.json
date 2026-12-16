@@ -1,0 +1,6 @@
+{
+  "name": "CERTI — Central Nacional de Certidões e Inteligência Imobiliária",
+  "description": "Plataforma nacional de intermediação operacional de certidões imobiliárias, matrículas atualizadas e organização documental em todo o Brasil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

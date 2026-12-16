@@ -1,0 +1,196 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --certi-navy: #0A2540;
+    --certi-navy-deep: #06182b;
+    --certi-gold: #C9A227;
+    --certi-gold-hover: #b38e1d;
+    --certi-canvas: #ffffff;
+    --certi-surface: #f8fafc;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Fraunces', Georgia, serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Skip painting/layout work for offscreen sections until scrolled near viewport */
+.certi-cv-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 540px;
+}
+
+/* Smooth zero-reflow GPU accordion (replaces animated height: auto layout jank) */
+.certi-accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 170ms ease;
+}
+
+.certi-accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.certi-accordion-inner {
+  overflow: hidden;
+}
+
+@keyframes certi-fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.certi-fade-in {
+  animation: certi-fade-slide-up 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Architectural geometric grid backdrop for hero (zero network cost, GPU composited) */
+.certi-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Interactive Card Elevation (compositor-only, promote GPU layer only on interaction) */
+.certi-card-interactive {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.certi-card-interactive:hover {
+  will-change: transform;
+  transform: translate3d(0, -4px, 0);
+  box-shadow: 0 20px 40px -16px rgba(10, 37, 64, 0.14);
+}
+
+/* Tactile Rounded Primary Button with subtle sheen sweep */
+.certi-btn-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.certi-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 75%
+  );
+  transform: translate3d(-110%, 0, 0);
+  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.certi-btn-primary:hover:not(:disabled) {
+  will-change: transform;
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: 0 12px 26px -8px rgba(10, 37, 64, 0.42);
+}
+
+.certi-btn-primary:hover:not(:disabled)::after {
+  transform: translate3d(110%, 0, 0);
+}
+
+.certi-btn-primary:active:not(:disabled) {
+  transform: translate3d(0, 0, 0) scale(0.975);
+}
+
+/* Tactile Rounded Gold Button with subtle sheen sweep */
+.certi-btn-gold {
+  position: relative;
+  overflow: hidden;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.certi-btn-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    108deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.32) 50%,
+    transparent 75%
+  );
+  transform: translate3d(-110%, 0, 0);
+  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.certi-btn-gold:hover:not(:disabled) {
+  will-change: transform;
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: 0 12px 28px -8px rgba(201, 162, 39, 0.52);
+}
+
+.certi-btn-gold:hover:not(:disabled)::after {
+  transform: translate3d(110%, 0, 0);
+}
+
+.certi-btn-gold:active:not(:disabled) {
+  transform: translate3d(0, 0, 0) scale(0.975);
+}
+
+/* Tactile Secondary Rounded Outline Button */
+.certi-btn-outline {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.certi-btn-outline:hover:not(:disabled) {
+  will-change: transform;
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: 0 10px 22px -10px rgba(10, 37, 64, 0.22);
+}
+
+.certi-btn-outline:active:not(:disabled) {
+  transform: translate3d(0, 0, 0) scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

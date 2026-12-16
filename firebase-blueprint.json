@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Catálogo de tipos de certidões e serviços operacionais da CERTI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "shortDescription": { "type": "string", "maxLength": 360 },
+        "fullDescription": { "type": "string", "maxLength": 1200 },
+        "purpose": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 80 },
+        "requiresNotary": { "type": "boolean" },
+        "allowsRegistrationNumber": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "baseTurnaroundNote": { "type": "string", "maxLength": 200 },
+        "compatibleSpecialties": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "shortDescription", "purpose", "requiresNotary", "allowsRegistrationNumber", "active", "sortOrder", "compatibleSpecialties"]
+    },
+    "NotaryOffice": {
+      "title": "NotaryOffice",
+      "description": "Cadastro nacional de cartórios e serventias extrajudiciais.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uf": { "type": "string", "maxLength": 2, "minLength": 2 },
+        "city": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 200 },
+        "cns": { "type": "string", "maxLength": 20 },
+        "specialties": { "type": "array" },
+        "address": { "type": "string", "maxLength": 250 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uf", "city", "name", "specialties", "active"]
+    },
+    "PricingRule": {
+      "title": "PricingRule",
+      "description": "Tabela de precificação final definida pela CERTI por UF, município, serventia e serviço.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uf": { "type": "string", "maxLength": 2, "minLength": 2 },
+        "city": { "type": "string", "maxLength": 120 },
+        "notaryId": { "type": "string", "maxLength": 128 },
+        "notaryName": { "type": "string", "maxLength": 200 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceTitle": { "type": "string", "maxLength": 160 },
+        "finalPriceCents": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uf", "city", "notaryId", "notaryName", "serviceId", "serviceTitle", "finalPriceCents", "active"]
+    },
+    "PriceHistoryEntry": {
+      "title": "PriceHistoryEntry",
+      "description": "Histórico imutável de alterações na tabela de preços.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pricingRuleId": { "type": "string", "maxLength": 128 },
+        "uf": { "type": "string", "maxLength": 2 },
+        "city": { "type": "string", "maxLength": 120 },
+        "notaryName": { "type": "string", "maxLength": 200 },
+        "serviceTitle": { "type": "string", "maxLength": 160 },
+        "previousPriceCents": { "type": "number" },
+        "newPriceCents": { "type": "number" },
+        "active": { "type": "boolean" },
+        "changedBy": { "type": "string", "maxLength": 120 },
+        "changedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "pricingRuleId", "uf", "city", "serviceTitle", "previousPriceCents", "newPriceCents", "changedBy", "changedAt"]
+    },
+    "SiteHighlight": {
+      "title": "SiteHighlight",
+      "description": "Pontos Importantes do Site gerenciados pelo painel administrativo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "displayOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "imagePathname": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "displayOrder", "active"]
+    },
+    "ClientRecord": {
+      "title": "ClientRecord",
+      "description": "Registro de clientes solicitantes da plataforma CERTI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "documentNumber": { "type": "string", "maxLength": 30 },
+        "city": { "type": "string", "maxLength": 120 },
+        "uf": { "type": "string", "maxLength": 2 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "email", "phone", "createdAt", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Pedido completo de intermediação de certidão com PII e histórico operacional.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "protocol": { "type": "string", "maxLength": 40 },
+        "trackingHash": { "type": "string", "maxLength": 64 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceTitle": { "type": "string", "maxLength": 160 },
+        "uf": { "type": "string", "maxLength": 2 },
+        "city": { "type": "string", "maxLength": 120 },
+        "notaryId": { "type": "string", "maxLength": 128 },
+        "notaryName": { "type": "string", "maxLength": 200 },
+        "pricingRuleId": { "type": "string", "maxLength": 128 },
+        "priceCents": { "type": "number" },
+        "requestMode": { "type": "string", "enum": ["matricula", "endereco"] },
+        "registrationNumber": { "type": "string", "maxLength": 60 },
+        "propertyAddress": { "type": "string", "maxLength": 300 },
+        "propertyNotes": { "type": "string", "maxLength": 800 },
+        "clientName": { "type": "string", "maxLength": 140 },
+        "clientEmail": { "type": "string", "maxLength": 160 },
+        "clientPhone": { "type": "string", "maxLength": 40 },
+        "clientDocument": { "type": "string", "maxLength": 30 },
+        "paymentMethod": { "type": "string", "enum": ["pix", "cartao"] },
+        "paymentStatus": { "type": "string", "enum": ["pendente", "confirmado", "recusado", "reembolsado"] },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pedido_criado",
+            "aguardando_pagamento",
+            "pagamento_confirmado",
+            "em_processamento",
+            "solicitado_emissor",
+            "documento_recebido",
+            "documento_disponibilizado",
+            "documento_entregue",
+            "pagamento_recusado",
+            "cancelado",
+            "reembolso",
+            "pendencia_informacoes",
+            "servico_indisponivel",
+            "solicitacao_nao_concluida"
+          ]
+        },
+        "estimatedDeadlineLabel": { "type": "string", "maxLength": 80 },
+        "estimatedHours": { "type": "number" },
+        "isPaused": { "type": "boolean" },
+        "pendingReason": { "type": "string", "maxLength": 400 },
+        "documentBlobUrl": { "type": "string", "maxLength": 600 },
+        "documentPathname": { "type": "string", "maxLength": 300 },
+        "documentFileName": { "type": "string", "maxLength": 200 },
+        "statusHistory": { "type": "array" },
+        "emailNotifications": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "protocol",
+        "trackingHash",
+        "serviceId",
+        "serviceTitle",
+        "uf",
+        "city",
+        "priceCents",
+        "requestMode",
+        "clientName",
+        "clientEmail",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "estimatedDeadlineLabel",
+        "isPaused",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderTrackingSummary": {
+      "title": "OrderTrackingSummary",
+      "description": "Resumo de acompanhamento indexado pelo hash SHA-256 de protocolo e e-mail, sem exposição de PII.",
+      "type": "object",
+      "properties": {
+        "trackingHash": { "type": "string", "maxLength": 64 },
+        "protocol": { "type": "string", "maxLength": 40 },
+        "serviceTitle": { "type": "string", "maxLength": 160 },
+        "uf": { "type": "string", "maxLength": 2 },
+        "city": { "type": "string", "maxLength": 120 },
+        "notaryName": { "type": "string", "maxLength": 200 },
+        "requestMode": { "type": "string", "enum": ["matricula", "endereco"] },
+        "priceCents": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["pix", "cartao"] },
+        "status": { "type": "string", "maxLength": 60 },
+        "estimatedDeadlineLabel": { "type": "string", "maxLength": 80 },
+        "isPaused": { "type": "boolean" },
+        "pendingReason": { "type": "string", "maxLength": 400 },
+        "documentAvailable": { "type": "boolean" },
+        "documentFileName": { "type": "string", "maxLength": 200 },
+        "documentDownloadPath": { "type": "string", "maxLength": 300 },
+        "statusHistory": { "type": "array" },
+        "emailNotifications": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trackingHash", "protocol", "serviceTitle", "uf", "city", "priceCents", "status", "estimatedDeadlineLabel", "isPaused", "documentAvailable", "createdAt", "updatedAt"]
+    },
+    "OperatorUser": {
+      "title": "OperatorUser",
+      "description": "Usuários administrativos e operadores da plataforma CERTI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["administrador", "operador"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Documento de autorização RBAC para administradores autenticados via Google.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["administrador"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Serviços e certidões disponíveis."
+    },
+    "/notaries/{notaryId}": {
+      "schema": { "$ref": "#/entities/NotaryOffice" },
+      "description": "Base nacional de cartórios e serventias."
+    },
+    "/pricingRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/PricingRule" },
+      "description": "Regras de preço final controladas pela CERTI."
+    },
+    "/priceHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/PriceHistoryEntry" },
+      "description": "Auditoria de alterações de preço."
+    },
+    "/siteHighlights/{highlightId}": {
+      "schema": { "$ref": "#/entities/SiteHighlight" },
+      "description": "Pontos Importantes do Site configurados pelo Admin."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientRecord" },
+      "description": "Cadastro privado de clientes (PII restrita a administradores)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Pedidos de certidão com PII (restrito a administradores)."
+    },
+    "/orderTracking/{trackingHash}": {
+      "schema": { "$ref": "#/entities/OrderTrackingSummary" },
+      "description": "Acompanhamento seguro de pedido por hash de protocolo+e-mail (somente get)."
+    },
+    "/operators/{operatorId}": {
+      "schema": { "$ref": "#/entities/OperatorUser" },
+      "description": "Operadores e administradores cadastrados."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Marcador de privilégio administrativo no Firestore."
+    }
+  }
+}
