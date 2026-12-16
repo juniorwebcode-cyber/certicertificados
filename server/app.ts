@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import express from 'express';
@@ -12,8 +11,8 @@ import {
   saveLocalDocumentFile,
   saveStore,
   verifyPassword,
-} from './store';
-import { calculateDeadlineRule, ORDER_STATUS_META } from '../src/utils/businessTime';
+} from './store.js';
+import { calculateDeadlineRule, ORDER_STATUS_META } from '../src/utils/businessTime.js';
 import type {
   AuthUser,
   ClientAuthUser,
@@ -29,7 +28,7 @@ import type {
   RequestMode,
   ServiceItem,
   SiteHighlight,
-} from '../src/types/certi';
+} from '../src/types/certi.js';
 
 function resolveSessionSecret(): string {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;

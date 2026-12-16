@@ -1,4 +1,4 @@
-import { OrderStatus, RequestMode } from '../types/certi.ts';
+import { OrderStatus, RequestMode } from '../types/certi.js';
 
 export const ORDER_STATUS_META: Record<
   OrderStatus,

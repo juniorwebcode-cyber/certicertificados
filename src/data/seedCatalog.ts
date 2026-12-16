@@ -7,7 +7,7 @@ import {
   PricingRule,
   ServiceItem,
   SiteHighlight,
-} from '../types/certi.ts';
+} from '../types/certi.js';
 
 export const BRAZILIAN_STATES: { uf: string; name: string }[] = [
   { uf: 'AC', name: 'Acre' },

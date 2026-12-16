@@ -11,7 +11,7 @@ import {
   SEED_PRICING_RULES,
   SEED_SERVICES,
   SEED_SITE_HIGHLIGHTS,
-} from '../src/data/seedCatalog';
+} from '../src/data/seedCatalog.js';
 import type {
   ActivityLogEntry,
   ClientRecord,
@@ -22,7 +22,7 @@ import type {
   PricingRule,
   ServiceItem,
   SiteHighlight,
-} from '../src/types/certi';
+} from '../src/types/certi.js';
 
 export interface StoredOperatorCredential {
   id: string;
@@ -52,7 +52,12 @@ export interface CertiDatabaseState {
   activityLogs: ActivityLogEntry[];
 }
 
-const IS_VERCEL = Boolean(process.env.VERCEL);
+const IS_VERCEL = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.cwd().startsWith('/var/task'),
+);
 const DATA_DIR = IS_VERCEL
   ? path.join('/tmp', '.certi-data')
   : path.resolve(process.cwd(), '.certi-data');
