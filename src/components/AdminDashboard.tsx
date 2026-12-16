@@ -57,6 +57,7 @@ interface AdminDashboardProps {
   token: string;
   user: AuthUser;
   onLogout: () => void;
+  onSessionExpired?: () => void;
   onDataUpdated: () => void;
 }
 
@@ -82,6 +83,7 @@ export function AdminDashboard({
   token,
   user,
   onLogout,
+  onSessionExpired,
   onDataUpdated,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -202,17 +204,18 @@ export function AdminDashboard({
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const [dashRes, blobStatusRes] = await Promise.all([
-        fetch('/api/admin/dashboard', { headers: { Authorization: `Bearer ${token}` } }),
-        fetch('/api/blob/status'),
-      ]);
+      const dashRes = await fetch('/api/admin/dashboard', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      if (!dashRes.ok) {
-        if (dashRes.status === 401) {
-          throw new Error(
-            'Sessão administrativa expirada ou reiniciada no servidor. Clique em "Sair do Painel" e faça login novamente.',
-          );
+      if (dashRes.status === 401) {
+        if (onSessionExpired) {
+          onSessionExpired();
+          return;
         }
+        throw new Error(
+          'Sessão administrativa expirada ou reiniciada no servidor. Clique em "Sair do Painel" e faça login novamente.',
+        );
       }
 
       const data = await safeJsonResponse<{
@@ -225,6 +228,7 @@ export function AdminDashboard({
         orders?: OrderRecord[];
         operators?: OperatorUser[];
         activityLogs?: ActivityLogEntry[];
+        blobConfigured?: boolean;
         metrics?: typeof metrics;
       }>(dashRes, 'Falha ao carregar painel administrativo.');
       setServices(data.services || []);
@@ -236,42 +240,42 @@ export function AdminDashboard({
       setOrders(data.orders || []);
       setOperators(data.operators || []);
       setActivityLogs(data.activityLogs || []);
-      setMetrics(data.metrics || {
-        totalOrders: 0,
-        confirmedOrders: 0,
-        deliveredOrders: 0,
-        pausedOrders: 0,
-        totalRevenueCents: 0,
-      });
+      setMetrics(
+        data.metrics || {
+          totalOrders: 0,
+          confirmedOrders: 0,
+          deliveredOrders: 0,
+          pausedOrders: 0,
+          totalRevenueCents: 0,
+        },
+      );
 
       if (data.services && data.services.length > 0 && !prcServiceId) {
         setPrcServiceId(data.services[0].id);
         setNewOrdServiceId(data.services[0].id);
       }
 
-      if (blobStatusRes.ok) {
-        const bs = await safeJsonResponse<{ configured?: boolean }>(blobStatusRes).catch(() => ({
-          configured: false,
-        }));
-        setBlobConfigured(Boolean(bs.configured));
-        if (bs.configured) {
-          const listRes = await fetch('/api/blob/list', {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (listRes.ok) {
-            const bl = await safeJsonResponse<{ blobs?: BlobFileRecord[] }>(listRes).catch(() => ({
-              blobs: [],
-            }));
-            setBlobFiles(bl.blobs || []);
-          }
+      const isBlobConfigured = Boolean(data.blobConfigured);
+      setBlobConfigured(isBlobConfigured);
+      if (isBlobConfigured) {
+        const listRes = await fetch('/api/blob/list', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (listRes.ok) {
+          const bl = await safeJsonResponse<{ blobs?: BlobFileRecord[] }>(listRes).catch(() => ({
+            blobs: [],
+          }));
+          setBlobFiles(bl.blobs || []);
         }
+      } else {
+        setBlobFiles([]);
       }
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Erro ao carregar dados.');
     } finally {
       setLoading(false);
     }
-  }, [token, prcServiceId, showToast]);
+  }, [token, prcServiceId, onSessionExpired, showToast]);
 
   useEffect(() => {
     loadDashboard();
@@ -338,10 +342,15 @@ export function AdminDashboard({
         `Sincronização com Cloud Firestore concluída (${count} documentos atualizados no projeto ${firebaseProjectInfo.projectId}).`,
       );
     } catch (err) {
-      showToast(
-        'error',
-        err instanceof Error ? err.message : 'Não foi possível sincronizar com o Firebase.',
-      );
+      const rawMsg = err instanceof Error ? err.message : 'Não foi possível sincronizar com o Firebase.';
+      let friendlyMsg = rawMsg;
+      if (rawMsg.includes('auth/unauthorized-domain')) {
+        friendlyMsg =
+          'Domínio ainda não autorizado no Firebase Authentication. Adicione este domínio Vercel em Firebase Console > Authentication > Settings > Authorized domains.';
+      } else if (rawMsg.includes('auth/popup-closed-by-user')) {
+        friendlyMsg = 'Login com Google cancelado antes da conclusão.';
+      }
+      showToast('error', friendlyMsg);
     } finally {
       setSyncingFirestore(false);
     }

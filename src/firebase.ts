@@ -79,10 +79,6 @@ export async function testConnection(): Promise<boolean> {
   }
 }
 
-if (typeof window !== 'undefined') {
-  testConnection();
-}
-
 export async function signInWithGoogleFirebase() {
   return signInWithPopup(auth, googleProvider);
 }

@@ -119,6 +119,7 @@ function CertiShell() {
   // Admin session strictly in React memory
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminUser, setAdminUser] = useState<AuthUser | null>(null);
+  const [adminSessionError, setAdminSessionError] = useState<string>('');
 
   const loadPublicCatalog = useCallback(async () => {
     try {
@@ -212,6 +213,7 @@ function CertiShell() {
 
   const handleAdminLoginSuccess = useCallback(
     (token: string, user: AuthUser) => {
+      setAdminSessionError('');
       setAdminToken(token);
       setAdminUser(user);
       navigate('admin-panel');
@@ -220,9 +222,17 @@ function CertiShell() {
   );
 
   const handleAdminLogout = useCallback(() => {
+    setAdminSessionError('');
     setAdminToken(null);
     setAdminUser(null);
     navigate('home');
+  }, [navigate]);
+
+  const handleAdminSessionExpired = useCallback(() => {
+    setAdminToken(null);
+    setAdminUser(null);
+    setAdminSessionError('Sua sessão administrativa expirou ou foi reiniciada. Entre novamente para continuar.');
+    navigate('admin-login');
   }, [navigate]);
 
   const handleHeaderNavigate = useCallback(
@@ -267,6 +277,7 @@ function CertiShell() {
           token={adminToken}
           user={adminUser}
           onLogout={handleAdminLogout}
+          onSessionExpired={handleAdminSessionExpired}
           onDataUpdated={loadPublicCatalog}
         />
       </Suspense>
@@ -357,6 +368,7 @@ function CertiShell() {
         {route === 'admin-login' && (
           <Suspense fallback={<RouteLoadingFallback />}>
             <AdminLoginPage
+              initialError={adminSessionError}
               onLoginSuccess={handleAdminLoginSuccess}
               onBackToSite={handleGoHome}
             />

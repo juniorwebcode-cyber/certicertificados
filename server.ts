@@ -1,6 +1,6 @@
 import path from 'node:path';
 import express from 'express';
-import { createApiApp } from './server/app.ts';
+import { createApiApp } from './server/app';
 
 const PORT = Number(process.env.PORT || 3000);
 

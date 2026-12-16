@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { del, get, list, put } from '@vercel/blob';
@@ -13,8 +12,8 @@ import {
   saveLocalDocumentFile,
   saveStore,
   verifyPassword,
-} from './store.ts';
-import { calculateDeadlineRule, ORDER_STATUS_META } from '../src/utils/businessTime.ts';
+} from './store';
+import { calculateDeadlineRule, ORDER_STATUS_META } from '../src/utils/businessTime';
 import type {
   AuthUser,
   ClientAuthUser,
@@ -30,7 +29,7 @@ import type {
   RequestMode,
   ServiceItem,
   SiteHighlight,
-} from '../src/types/certi.ts';
+} from '../src/types/certi';
 
 function resolveSessionSecret(): string {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
@@ -40,25 +39,10 @@ function resolveSessionSecret(): string {
       .update(`certi-session:${process.env.BLOB_READ_WRITE_TOKEN}`)
       .digest('hex');
   }
-  try {
-    const dir = process.env.VERCEL
-      ? path.join('/tmp', '.certi-data')
-      : path.resolve(process.cwd(), '.certi-data');
-    const secretFile = path.join(dir, '.session-secret');
-    if (fs.existsSync(secretFile)) {
-      const existing = fs.readFileSync(secretFile, 'utf8').trim();
-      if (existing.length >= 32) return existing;
-    }
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
-    return generated;
-  } catch {
-    return crypto.randomBytes(32).toString('hex');
-  }
+  return crypto.randomBytes(32).toString('hex');
 }
 
-// Keep HMAC signing stable across restarts and serverless instances
+// Keep HMAC signing in memory (or derived from env)
 const SESSION_SECRET = resolveSessionSecret();
 
 interface SessionPayload extends AuthUser {
@@ -253,10 +237,10 @@ export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
 
-  // Hydrate store cleanly on cold starts before handling any API request
-  app.use('/api', async (_req, _res, next) => {
+  // Hydrate store cleanly on cold starts and before mutations
+  app.use('/api', async (req, _res, next) => {
     try {
-      await ensureStoreHydrated();
+      await ensureStoreHydrated(req.method !== 'GET' && req.method !== 'HEAD');
     } catch {
       // Fall back to in-memory seed
     }
@@ -420,7 +404,7 @@ export function createApiApp(): express.Express {
   // =========================================================================
   // CLIENT AUTH & PORTAL ROUTES
   // =========================================================================
-  app.post('/api/client/register', (req, res) => {
+  app.post('/api/client/register', async (req, res) => {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 140) : '';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 160) : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -488,7 +472,7 @@ export function createApiApp(): express.Express {
       salt: cred.salt,
       hash: cred.hash,
     });
-    saveStore(store);
+    await saveStore(store);
 
     const user: ClientAuthUser = {
       id: clientRecord.id,
@@ -718,7 +702,7 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.post('/api/public/orders', (req, res) => {
+  app.post('/api/public/orders', async (req, res) => {
     const body = req.body || {};
     const serviceId = typeof body.serviceId === 'string' ? body.serviceId.trim() : '';
     const uf = typeof body.uf === 'string' ? body.uf.trim().toUpperCase() : '';
@@ -945,7 +929,7 @@ export function createApiApp(): express.Express {
       }
     }
 
-    saveStore(store);
+    await saveStore(store);
     res.status(201).json({
       tracking: toSafeTrackingSummary(newOrder),
       clientSession,
@@ -998,6 +982,7 @@ export function createApiApp(): express.Express {
       orders: store.orders.map(withDownloadPath),
       operators: store.operators,
       activityLogs: store.activityLogs.slice(0, 80),
+      blobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
       metrics: {
         totalOrders: store.orders.length,
         confirmedOrders: store.orders.filter((o) => o.paymentStatus === 'confirmado').length,
@@ -1010,7 +995,7 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.post('/api/admin/orders', requireAuth, (req, res) => {
+  app.post('/api/admin/orders', requireAuth, async (req, res) => {
     const user = (req as express.Request & { authUser?: AuthUser }).authUser!;
     const store = loadStore();
     const body = req.body || {};
@@ -1106,11 +1091,11 @@ export function createApiApp(): express.Express {
       details: `${service.title} (${city}/${uf}) para ${clientName}.`,
       timestamp: nowIso,
     });
-    saveStore(store);
+    await saveStore(store);
     res.status(201).json({ order: newOrder });
   });
 
-  app.put('/api/admin/orders/:id', requireAuth, (req, res) => {
+  app.put('/api/admin/orders/:id', requireAuth, async (req, res) => {
     const user = (req as express.Request & { authUser?: AuthUser }).authUser!;
     const store = loadStore();
     const idx = store.orders.findIndex((o) => o.id === req.params.id);
@@ -1225,11 +1210,11 @@ export function createApiApp(): express.Express {
         timestamp: nowIso,
       });
     }
-    saveStore(store);
+    await saveStore(store);
     res.json({ order: withDownloadPath(updated) });
   });
 
-  app.post('/api/admin/clients', requireAuth, (req, res) => {
+  app.post('/api/admin/clients', requireAuth, async (req, res) => {
     const store = loadStore();
     const nowIso = new Date().toISOString();
     const fullName = typeof req.body?.fullName === 'string' ? req.body.fullName.trim().slice(0, 140) : '';
@@ -1252,11 +1237,11 @@ export function createApiApp(): express.Express {
       updatedAt: nowIso,
     };
     store.clients.unshift(client);
-    saveStore(store);
+    await saveStore(store);
     res.status(201).json({ client });
   });
 
-  app.put('/api/admin/clients/:id', requireAuth, (req, res) => {
+  app.put('/api/admin/clients/:id', requireAuth, async (req, res) => {
     const store = loadStore();
     const idx = store.clients.findIndex((c) => c.id === req.params.id);
     if (idx < 0) {
@@ -1279,11 +1264,11 @@ export function createApiApp(): express.Express {
       updatedAt: new Date().toISOString(),
     };
     store.clients[idx] = updated;
-    saveStore(store);
+    await saveStore(store);
     res.json({ client: updated });
   });
 
-  app.post('/api/admin/pricing', requireAuth, requireAdminRole, (req, res) => {
+  app.post('/api/admin/pricing', requireAuth, requireAdminRole, async (req, res) => {
     const user = (req as express.Request & { authUser?: AuthUser }).authUser!;
     const store = loadStore();
     const nowIso = new Date().toISOString();
@@ -1336,11 +1321,11 @@ export function createApiApp(): express.Express {
       changedAt: nowIso,
     });
 
-    saveStore(store);
+    await saveStore(store);
     res.status(201).json({ pricingRule: rule });
   });
 
-  app.put('/api/admin/pricing/:id', requireAuth, requireAdminRole, (req, res) => {
+  app.put('/api/admin/pricing/:id', requireAuth, requireAdminRole, async (req, res) => {
     const user = (req as express.Request & { authUser?: AuthUser }).authUser!;
     const store = loadStore();
     const idx = store.pricingRules.findIndex((p) => p.id === req.params.id);
@@ -1382,11 +1367,11 @@ export function createApiApp(): express.Express {
       changedAt: nowIso,
     });
 
-    saveStore(store);
+    await saveStore(store);
     res.json({ pricingRule: updated });
   });
 
-  app.delete('/api/admin/pricing/:id', requireAuth, requireAdminRole, (req, res) => {
+  app.delete('/api/admin/pricing/:id', requireAuth, requireAdminRole, async (req, res) => {
     const store = loadStore();
     const idx = store.pricingRules.findIndex((p) => p.id === req.params.id);
     if (idx < 0) {
@@ -1394,11 +1379,11 @@ export function createApiApp(): express.Express {
       return;
     }
     store.pricingRules.splice(idx, 1);
-    saveStore(store);
+    await saveStore(store);
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/pricing/import', requireAuth, requireAdminRole, (req, res) => {
+  app.post('/api/admin/pricing/import', requireAuth, requireAdminRole, async (req, res) => {
     const user = (req as express.Request & { authUser?: AuthUser }).authUser!;
     const store = loadStore();
     const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 200) : [];
@@ -1487,11 +1472,11 @@ export function createApiApp(): express.Express {
       details: `${importedCount} regras de preço processadas.`,
       timestamp: nowIso,
     });
-    saveStore(store);
+    await saveStore(store);
     res.json({ importedCount });
   });
 
-  app.post('/api/admin/notaries/import', requireAuth, requireAdminRole, (req, res) => {
+  app.post('/api/admin/notaries/import', requireAuth, requireAdminRole, async (req, res) => {
     const user = (req as express.Request & { authUser?: AuthUser }).authUser!;
     const store = loadStore();
     const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 300) : [];
@@ -1539,11 +1524,11 @@ export function createApiApp(): express.Express {
       details: `${importedCount} novas serventias importadas sem duplicidade.`,
       timestamp: nowIso,
     });
-    saveStore(store);
+    await saveStore(store);
     res.json({ importedCount });
   });
 
-  app.put('/api/admin/services/:id', requireAuth, requireAdminRole, (req, res) => {
+  app.put('/api/admin/services/:id', requireAuth, requireAdminRole, async (req, res) => {
     const store = loadStore();
     const idx = store.services.findIndex((s) => s.id === req.params.id);
     if (idx < 0) {
@@ -1563,11 +1548,11 @@ export function createApiApp(): express.Express {
       updatedAt: new Date().toISOString(),
     };
     store.services[idx] = updated;
-    saveStore(store);
+    await saveStore(store);
     res.json({ service: updated });
   });
 
-  app.post('/api/admin/notaries', requireAuth, (req, res) => {
+  app.post('/api/admin/notaries', requireAuth, async (req, res) => {
     const store = loadStore();
     const uf = typeof req.body?.uf === 'string' ? req.body.uf.trim().toUpperCase().slice(0, 2) : '';
     const city = typeof req.body?.city === 'string' ? req.body.city.trim().slice(0, 120) : '';
@@ -1590,11 +1575,11 @@ export function createApiApp(): express.Express {
       updatedAt: new Date().toISOString(),
     };
     store.notaries.unshift(notary);
-    saveStore(store);
+    await saveStore(store);
     res.status(201).json({ notary });
   });
 
-  app.put('/api/admin/notaries/:id', requireAuth, (req, res) => {
+  app.put('/api/admin/notaries/:id', requireAuth, async (req, res) => {
     const store = loadStore();
     const idx = store.notaries.findIndex((n) => n.id === req.params.id);
     if (idx < 0) {
@@ -1617,11 +1602,11 @@ export function createApiApp(): express.Express {
       updatedAt: new Date().toISOString(),
     };
     store.notaries[idx] = updated;
-    saveStore(store);
+    await saveStore(store);
     res.json({ notary: updated });
   });
 
-  app.post('/api/admin/highlights', requireAuth, (req, res) => {
+  app.post('/api/admin/highlights', requireAuth, async (req, res) => {
     const store = loadStore();
     const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 140) : '';
     const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 1000) : '';
@@ -1651,11 +1636,11 @@ export function createApiApp(): express.Express {
       updatedAt: new Date().toISOString(),
     };
     store.siteHighlights.push(highlight);
-    saveStore(store);
+    await saveStore(store);
     res.status(201).json({ highlight });
   });
 
-  app.put('/api/admin/highlights/:id', requireAuth, (req, res) => {
+  app.put('/api/admin/highlights/:id', requireAuth, async (req, res) => {
     const store = loadStore();
     const idx = store.siteHighlights.findIndex((h) => h.id === req.params.id);
     if (idx < 0) {
@@ -1690,7 +1675,7 @@ export function createApiApp(): express.Express {
       updatedAt: new Date().toISOString(),
     };
     store.siteHighlights[idx] = updated;
-    saveStore(store);
+    await saveStore(store);
     res.json({ highlight: updated });
   });
 
@@ -1703,7 +1688,7 @@ export function createApiApp(): express.Express {
     }
     const removed = store.siteHighlights[idx];
     store.siteHighlights.splice(idx, 1);
-    saveStore(store);
+    await saveStore(store);
 
     if (removed.imageUrl.startsWith('https://') && process.env.BLOB_READ_WRITE_TOKEN) {
       try {
@@ -1715,7 +1700,7 @@ export function createApiApp(): express.Express {
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/operators', requireAuth, requireAdminRole, (req, res) => {
+  app.post('/api/admin/operators', requireAuth, requireAdminRole, async (req, res) => {
     const store = loadStore();
     const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 120) : '';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase().slice(0, 160) : '';
@@ -1744,11 +1729,11 @@ export function createApiApp(): express.Express {
     const cred = hashPassword(password);
     store.operators.push(op);
     store.operatorCredentials.push({ id: op.id, email, ...cred });
-    saveStore(store);
+    await saveStore(store);
     res.status(201).json({ operator: op });
   });
 
-  app.put('/api/admin/operators/:id', requireAuth, requireAdminRole, (req, res) => {
+  app.put('/api/admin/operators/:id', requireAuth, requireAdminRole, async (req, res) => {
     const store = loadStore();
     const idx = store.operators.findIndex((o) => o.id === req.params.id);
     if (idx < 0) {
@@ -1764,7 +1749,7 @@ export function createApiApp(): express.Express {
       updatedAt: new Date().toISOString(),
     };
     store.operators[idx] = updated;
-    saveStore(store);
+    await saveStore(store);
     res.json({ operator: updated });
   });
 

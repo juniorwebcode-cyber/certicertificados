@@ -11,7 +11,7 @@ import {
   SEED_PRICING_RULES,
   SEED_SERVICES,
   SEED_SITE_HIGHLIGHTS,
-} from '../src/data/seedCatalog.ts';
+} from '../src/data/seedCatalog';
 import type {
   ActivityLogEntry,
   ClientRecord,
@@ -22,7 +22,7 @@ import type {
   PricingRule,
   ServiceItem,
   SiteHighlight,
-} from '../src/types/certi.ts';
+} from '../src/types/certi';
 
 export interface StoredOperatorCredential {
   id: string;
@@ -239,16 +239,23 @@ function buildInitialState(): CertiDatabaseState {
 let memoryState: CertiDatabaseState | null = null;
 let blobHydrated = false;
 let blobPrivateSupported = true;
+let lastBlobSyncAt = 0;
 
-export async function ensureStoreHydrated(): Promise<void> {
-  if (memoryState && blobHydrated) return;
+export async function ensureStoreHydrated(force = false): Promise<void> {
   if (!IS_VERCEL || !process.env.BLOB_READ_WRITE_TOKEN || !blobPrivateSupported) {
+    if (memoryState && blobHydrated) return;
     loadStore();
     blobHydrated = true;
     return;
   }
 
+  const now = Date.now();
+  if (!force && memoryState && blobHydrated && now - lastBlobSyncAt < 2000) {
+    return;
+  }
+
   blobHydrated = true;
+  lastBlobSyncAt = now;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
@@ -305,24 +312,27 @@ export function loadStore(): CertiDatabaseState {
   return memoryState;
 }
 
-export function saveStore(state: CertiDatabaseState): void {
+export async function saveStore(state: CertiDatabaseState): Promise<void> {
   memoryState = ensureMasterAdmin(state);
   writeLocalFile(memoryState);
+  lastBlobSyncAt = Date.now();
 
   if (IS_VERCEL && process.env.BLOB_READ_WRITE_TOKEN && blobPrivateSupported) {
     const payload = JSON.stringify(memoryState);
-    void put(BLOB_STORE_PATH, payload, {
-      access: 'private',
-      contentType: 'application/json',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      token: process.env.BLOB_READ_WRITE_TOKEN,
-    }).catch((err: unknown) => {
+    try {
+      await put(BLOB_STORE_PATH, payload, {
+        access: 'private',
+        contentType: 'application/json',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        token: process.env.BLOB_READ_WRITE_TOKEN,
+      });
+    } catch (err: unknown) {
       const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
       if (msg.includes('public')) {
         // Never persist credentials/PII into a public blob store
         blobPrivateSupported = false;
       }
-    });
+    }
   }
 }

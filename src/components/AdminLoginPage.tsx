@@ -5,15 +5,16 @@ import { safeJsonResponse } from '../utils/http.ts';
 import { BrandMark } from './BrandMark.tsx';
 
 interface AdminLoginPageProps {
+  initialError?: string;
   onLoginSuccess: (token: string, user: AuthUser) => void;
   onBackToSite: () => void;
 }
 
-export function AdminLoginPage({ onLoginSuccess, onBackToSite }: AdminLoginPageProps) {
+export function AdminLoginPage({ initialError = '', onLoginSuccess, onBackToSite }: AdminLoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState(initialError);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
